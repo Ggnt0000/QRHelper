@@ -1,0 +1,17 @@
+本应用（Umi 识别 · Android 版）基于 Umi-OCR 二次开发。
+
+Umi-OCR
+Copyright (c) 2023 hiroi-sora
+https://github.com/hiroi-sora/Umi-OCR
+Licensed under the MIT License. See LICENSE-Umi-OCR.
+
+复用的部分：
+  - PP-OCR 检测/方向/识别模型（ch_PP-OCRv4_det、ch_ppocr_mobile_v2.0_cls、rec_ch_PP-OCRv4）
+  - 字符字典 dict_chinese.txt
+  - ocr/tbpu/ 排版解析算法的 Kotlin 移植
+
+第三方组件：
+  - ONNX Runtime (MIT)
+  - OpenCV (Apache-2.0)
+  - ZXing (Apache-2.0)
+  - Jetpack Compose / AndroidX (Apache-2.0)

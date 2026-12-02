@@ -1,0 +1,103 @@
+开发工具
+命名规范.md
+Temp
+build
+PyStand_for_UmiOCR/build
+.vscode
+*.exe
+*.txt
+
+# 发布
+release
+release.py
+
+# 开发工具
+!dev-tools/i18n/release
+!dev-tools/i18n/*.exe
+dev-tools/7z
+dev-tools/*.zip
+
+# 排除一级目录
+UmiOCR-data/*
+!UmiOCR-data/main.py
+!UmiOCR-data/version.py
+!UmiOCR-data/Help 帮助.txt
+# 允许二级目录
+!UmiOCR-data/**/
+# 排除运行环境目录
+UmiOCR-data/site-packages*
+UmiOCR-data/runtime
+UmiOCR-data/lib
+UmiOCR-data/plugins/*/
+UmiOCR-data/temp
+UmiOCR-data/temp_doc
+# 允许运行环境压缩包
+!UmiOCR-data/*.7z
+!UmiOCR-data/*.zip
+# 排除缓存
+**__pycache__**
+UmiOCR-data/i18n/_
+
+# ============================================================
+# Android / iOS 应用（本项目新增）
+# ============================================================
+
+# ---- 构建产物 ----
+android/build/
+android/app/build/
+android/shared/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/captures/
+*.apk
+*.aab
+*.hprof
+
+ios/build/
+ios/build.log
+ios/Pods/
+ios/QRHelper.xcodeproj/
+ios/QRHelper.xcworkspace/
+ios/Frameworks/
+ios/*.ipa
+ios/Payload/
+ios/.xcode.env.local
+xcuserdata/
+*.xcuserstate
+
+# ---- 签名与凭证：绝不能进仓库 ----
+# 签名密钥一旦公开，任何人都能签出看起来"来自你"的安装包
+*.jks
+*.keystore
+keystore.properties
+*.p12
+*.mobileprovision
+
+# ---- 交付产物 ----
+android/dist/
+
+# ---- 模型副本 ----
+# 仓库只存 android/app/src/main/assets/models 这一份，
+# iOS 侧由 ios/scripts/sync-models.sh 在构建时同步
+ios/QRHelper/Resources/models/*
+!ios/QRHelper/Resources/models/.gitkeep
+
+# ---- 原项目随包附件：体积过大，且与本应用构建无关 ----
+*.7z
+dev-tools/
+UmiOCR-data/
+
+# ---- 工作区元数据 ----
+.workbuddy/
+
+# ---- 其他 ----
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+
+# ---- 上面 *.txt 会误伤的资源文件，显式放行 ----
+!android/app/src/main/assets/models/dict_ch.txt
+!android/NOTICE
+!android/README.md

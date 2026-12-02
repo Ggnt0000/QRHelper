@@ -1,0 +1,115 @@
+name: ios
+
+# 在 GitHub 的 macOS runner 上构建 iOS 应用，产出未签名 ipa。
+# 本地是 Windows，没有 Xcode 工具链，所以 iOS 只能走云构建。
+#
+# 产物是未签名 ipa，用 Sideloadly / AltStore 在 Windows 上自签安装：
+#   1. 下载 ios-ipa artifact 并解压
+#   2. 打开 Sideloadly，iPhone 用数据线连电脑
+#   3. 把 ipa 拖进去，填 Apple ID，点 Start
+# 免费 Apple ID 签出的应用 7 天有效，到期重新签一次即可。
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "ios/**"
+      - "android/shared/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Build shared framework (Kotlin/Native)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :shared:linkDebugFrameworkIosArm64 --no-daemon --stacktrace
+
+      - name: Copy framework into Xcode project
+        run: |
+          mkdir -p ios/Frameworks
+          rm -rf ios/Frameworks/shared.framework
+          cp -R android/shared/build/bin/iosArm64/debugFramework/shared.framework ios/Frameworks/
+          ls -la ios/Frameworks
+
+      - name: Sync OCR models
+        run: |
+          # 仓库里只存一份模型（Android assets），iOS 构建时同步过来
+          chmod +x ios/scripts/sync-models.sh
+          ./ios/scripts/sync-models.sh
+          ls -lh ios/QRHelper/Resources/models
+
+      - name: Install XcodeGen and CocoaPods
+        run: |
+          brew install xcodegen
+          gem install cocoapods --no-document
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          xcodegen generate
+          pod install --repo-update
+
+      - name: Build app (unsigned)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace QRHelper.xcworkspace \
+            -scheme QRHelper \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ENABLE_BITCODE=NO \
+            build | tee build.log
+
+      - name: Package ipa
+        working-directory: ios
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          echo "app = $APP"
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry QRHelper-unsigned.ipa Payload
+          ls -lh QRHelper-unsigned.ipa
+
+      - name: Upload ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: ios/QRHelper-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-log
+          path: ios/build.log
+          if-no-files-found: ignore

@@ -1,0 +1,63 @@
+name: QRHelper
+options:
+  bundleIdPrefix: com.umiocr
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    # 产物给 Sideloadly / Xcode 自行签名使用，CI 上不签名
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGN_IDENTITY: ""
+
+targets:
+  QRHelper:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: QRHelper
+        excludes:
+          - "Info.plist"
+          - "Resources/**"
+    resources:
+      - path: QRHelper/Resources/models
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.umiocr.mobile
+        PRODUCT_NAME: QRHelper
+        INFOPLIST_FILE: QRHelper/Info.plist
+        MARKETING_VERSION: "1.2.0"
+        CURRENT_PROJECT_VERSION: "4"
+        FRAMEWORK_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/Frameworks
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -framework
+          - shared
+        # shared.framework 是 Kotlin/Native 生成的静态库，无需嵌入
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/Frameworks"
+    dependencies:
+      - framework: Frameworks/shared.framework
+        embed: false
+        codeSign: false
+
+schemes:
+  QRHelper:
+    build:
+      targets:
+        QRHelper: all
+    run:
+      config: Debug
+    archive:
+      config: Release

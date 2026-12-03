@@ -20,11 +20,28 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
-    timeout-minutes: 60
+    # 用 Intel 标签而不是 macos-15：
+    # arm64 runner 容量紧张，实测排队 15 分钟后直接报
+    # "The job was not acquired by Runner of type hosted"，作业根本没启动。
+    # macos-15-intel 是另一批机器，交叉编译 arm64 产物没有问题。
+    runs-on: macos-15-intel
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          ls /Applications | grep -i "^Xcode" || true
+          # Kotlin/Native 2.0.21 对过新的 Xcode 可能报不支持，优先选 16.2
+          for v in Xcode_16.2.app Xcode_16.1.app Xcode_16.0.app; do
+            if [ -d "/Applications/$v" ]; then
+              sudo xcode-select -s "/Applications/$v"
+              echo "selected $v"
+              break
+            fi
+          done
+          xcodebuild -version
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4

@@ -70,30 +70,24 @@ jobs:
           cp -R android/shared/build/bin/iosArm64/debugFramework/shared.framework ios/Frameworks/
           ls -la ios/Frameworks
 
-      - name: Sync OCR models
-        run: |
-          # 仓库里只存一份模型（Android assets），iOS 构建时同步过来
-          chmod +x ios/scripts/sync-models.sh
-          ./ios/scripts/sync-models.sh
-          ls -lh ios/QRHelper/Resources/models
-
-      - name: Install XcodeGen and CocoaPods
-        run: |
-          brew install xcodegen
-          gem install cocoapods --no-document
+      - name: Install XcodeGen
+        run: brew install xcodegen
 
       - name: Generate Xcode project
         working-directory: ios
         run: |
+          # 无 CocoaPods 依赖：文字识别用系统 Vision，排版走 shared.framework。
+          # onnxruntime 的 iOS 归档已被微软下架（仓库删除、下载域名证书失效），
+          # 详见 QRHelper/Ocr/OcrEngine.swift 顶部注释。
           xcodegen generate
-          pod install --repo-update
+          ls -la
 
       - name: Build app (unsigned)
         working-directory: ios
         run: |
           set -o pipefail
           xcodebuild \
-            -workspace QRHelper.xcworkspace \
+            -project QRHelper.xcodeproj \
             -scheme QRHelper \
             -configuration Release \
             -sdk iphoneos \

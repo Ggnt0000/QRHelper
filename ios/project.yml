@@ -25,10 +25,6 @@ targets:
       - path: QRHelper
         excludes:
           - "Info.plist"
-          - "Resources/**"
-    resources:
-      - path: QRHelper/Resources/models
-        type: folder
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.umiocr.mobile

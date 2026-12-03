@@ -3,13 +3,19 @@ package com.umiocr.mobile.ocr
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.convert
+import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.usePinned
 import platform.Foundation.NSData
-import platform.Foundation.NSString
-import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.dataWithBytes
+import platform.posix.SEEK_END
+import platform.posix.SEEK_SET
+import platform.posix.fclose
+import platform.posix.fopen
+import platform.posix.fread
+import platform.posix.fseek
+import platform.posix.ftell
 import platform.posix.memcpy
 
 /**
@@ -34,12 +40,30 @@ object OcrBridge {
      * @return 词表大小
      */
     fun loadDict(path: String): Int {
-        val content = NSString.stringWithContentsOfFile(path, NSUTF8StringEncoding, null) ?: return 0
-        val text = content.toString()
+        val text = readTextFile(path) ?: return 0
         chars = text.split("\n")
             .map { it.trimEnd('\r') }
             .filter { it.isNotEmpty() } + " "
         return chars.size
+    }
+
+    /** 读整个文本文件。用 posix 而不是 NSString，避免绑定名在 Kotlin/Native 上不确定。 */
+    private fun readTextFile(path: String): String? {
+        val fp = fopen(path, "rb") ?: return null
+        try {
+            if (fseek(fp, 0, SEEK_END) != 0) return null
+            val size = ftell(fp)
+            if (size <= 0L) return null
+            if (fseek(fp, 0, SEEK_SET) != 0) return null
+            val buf = ByteArray(size.toInt())
+            val got = buf.usePinned {
+                fread(it.addressOf(0), 1.convert(), size.convert(), fp)
+            }
+            if (got == 0UL) return null
+            return buf.decodeToString(0, got.toInt())
+        } finally {
+            fclose(fp)
+        }
     }
 
     /**
@@ -50,16 +74,21 @@ object OcrBridge {
      */
     fun makeImage(rgba: NSData, width: Int, height: Int): OcrImage {
         val n = width * height
+        if (n <= 0) return OcrImage(ByteArray(0), width, height)
         val rgb = ByteArray(n * 3)
         val src = rgba.bytes
-        if (n > 0 && src != null) {
-            val s = src.reinterpret<UByteVar>()
-            rgb.usePinned { pinned ->
-                val d = pinned.addressOf(0)
+        if (src != null) {
+            // 一次性把整块 RGBA 读成 ByteArray，再按通道挑出 RGB。
+            // 直接对 CPointer 做下标运算在 Kotlin/Native 上要额外导入运算符函数，
+            // 而且逐点跨边界访问更慢，不如一次拷贝。
+            val px = src.reinterpret<UByteVar>().readBytes(n * 4)
+            if (px.size >= n * 4) {
                 for (i in 0 until n) {
-                    d[i * 3] = s[i * 4].toByte()
-                    d[i * 3 + 1] = s[i * 4 + 1].toByte()
-                    d[i * 3 + 2] = s[i * 4 + 2].toByte()
+                    val o = i * 4
+                    val d = i * 3
+                    rgb[d] = px[o]
+                    rgb[d + 1] = px[o + 1]
+                    rgb[d + 2] = px[o + 2]
                 }
             }
         }

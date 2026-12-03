@@ -22,21 +22,19 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Ensure SDK platform
+      # 不用 android-actions/setup-android：该 action 会尝试安装已被移除的 `tools`
+      # 包而直接失败（Warning: Failed to find package 'tools'）。
+      # ubuntu-latest 镜像本身已带 Android SDK 与 cmdline-tools，装缺的组件即可。
+      - name: Install SDK components
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -1)"
+          fi
+          echo "sdkmanager = $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          # compileSdk 37 若尚未提供，退回到 34（Compose / CameraX / ML Kit 均满足）
-          "$SDKMANAGER" "platforms;android-37" > /dev/null 2>&1 || {
-            echo "android-37 unavailable, falling back to android-34"
-            sed -i 's/compileSdk = 37/compileSdk = 34/' android/app/build.gradle.kts android/shared/build.gradle.kts
-            "$SDKMANAGER" "platforms;android-34" > /dev/null 2>&1 || true
-          }
-          "$SDKMANAGER" "build-tools;36.0.0" > /dev/null 2>&1 || "$SDKMANAGER" "build-tools;34.0.0" > /dev/null 2>&1 || true
-          ls "$ANDROID_HOME/platforms"
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -46,11 +44,15 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts') }}
 
+      # 本机装的是 Android 17 预览版（android-37），公开仓库里没有，CI 降到 35 编译。
+      # 功能上没有差异：targetSdk 仍是 34，未使用 API 36/37 的任何接口。
+      # 未签名（仓库内不存 keystore），产物用于验证可构建性。
       - name: Build release APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleRelease --no-daemon --stacktrace \
+            -PsdkApi=35 -PsdkBuildTools=35.0.0
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

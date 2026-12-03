@@ -47,8 +47,9 @@ kotlin {
 
 android {
     namespace = "com.umiocr.shared"
-    compileSdk = 37
-    buildToolsVersion = "36.0.0"
+    // 与 app 模块共用同一套覆盖参数，见 app/build.gradle.kts 的说明
+    compileSdk = (project.findProperty("sdkApi") as String?)?.toInt() ?: 37
+    buildToolsVersion = (project.findProperty("sdkBuildTools") as String?) ?: "36.0.0"
 
     defaultConfig {
         minSdk = 24

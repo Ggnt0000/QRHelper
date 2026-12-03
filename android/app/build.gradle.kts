@@ -21,10 +21,20 @@ val keystoreProps = Properties().apply {
 }
 val hasSigning = keystoreFile.exists() && keystoreProps.getProperty("storePassword") != null
 
+/*
+ * 编译用 SDK 版本可被命令行覆盖：-PsdkApi=35 -PsdkBuildTools=35.0.0
+ *
+ * 本机装的是 Android 17 预览版（platforms/android-37），默认就用它；
+ * 但公开的 SDK 仓库里还没有 android-37，CI 上装不到，所以 GitHub Actions
+ * 会显式传 35 —— 应用并没有用到 API 36/37 的任何特性，降级编译完全等价。
+ */
+val sdkApi = (project.findProperty("sdkApi") as String?)?.toInt() ?: 37
+val sdkBuildTools = (project.findProperty("sdkBuildTools") as String?) ?: "36.0.0"
+
 android {
     namespace = "com.umiocr.mobile"
-    compileSdk = 37
-    buildToolsVersion = "36.0.0"
+    compileSdk = sdkApi
+    buildToolsVersion = sdkBuildTools
 
     defaultConfig {
         applicationId = "com.umiocr.mobile"
